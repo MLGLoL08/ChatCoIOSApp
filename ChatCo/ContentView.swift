@@ -9,7 +9,14 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-            ChatView(conversation: Conversation(id: 0, title: "Test"))
+        TabView {
+            NavigationStack {
+                ConversationListView()
+            }
+            .tabItem {
+                Label("Chats", systemImage: "message")
+            }
+        }
     }
 }
 

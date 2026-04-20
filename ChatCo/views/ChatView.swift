@@ -37,6 +37,7 @@ struct ChatView: View {
                     }
                     .padding()
                 }
+                Divider()
                 HStack(spacing: 10) {
                     TextField("Nachricht...", text: .constant(""))
                         .textFieldStyle(.roundedBorder)
@@ -52,13 +53,9 @@ struct ChatView: View {
             .onAppear {
                 loadMessages()
             }
-            .toolbarBackground(.visible, for: .navigationBar)
-                    .toolbarBackground(Color(.systemBackground), for: .navigationBar)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Image(systemName: "chevron.left")
-                        }
-                    }
+            .toolbar(.hidden, for: .tabBar)
+                    .navigationTitle(conversation.title)
+                    .navigationBarTitleDisplayMode(.inline)
         }
     }
 
@@ -78,5 +75,4 @@ struct ChatView: View {
     }
 }
 #Preview {
-    ChatView(conversation: Conversation(id: 0, title: "Peter"))
 }

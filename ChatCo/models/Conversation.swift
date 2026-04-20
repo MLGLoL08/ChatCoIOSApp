@@ -10,4 +10,6 @@ import Foundation
 struct Conversation: Identifiable, Codable {
     let id: Int
     let title: String
+    let lastMessage: String?
+    let lastMessageTime: String?
 }
