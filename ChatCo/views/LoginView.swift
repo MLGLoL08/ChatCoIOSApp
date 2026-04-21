@@ -1,15 +1,90 @@
-//
-//  LoginView.swift
-//  ChatCo
-//
-//  Created by Sebastian on 20.04.26.
-//
-
 import SwiftUI
 
 struct LoginView: View {
+    @State private var username: String = ""
+    @State private var password: String = ""
+    @State private var errorMessage: String = ""
+    @State private var isLoading = false
+    @FocusState private var focusedField: Field?
+
+    @StateObject private var authManager = AuthManager()
+    private let apiService = ApiService()
+
+    enum Field {
+        case username, password
+    }
+
     var body: some View {
-        Text(/*@START_MENU_TOKEN@*/"Hello, World!"/*@END_MENU_TOKEN@*/)
+        VStack(spacing: 15) {
+            Text("Login")
+                .font(.largeTitle)
+                .fontWeight(.bold)
+                .padding(.bottom, 60)
+
+            TextField("Username", text: $username)
+                .padding()
+                .background(Color(.systemGray6))
+                .cornerRadius(12)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(focusedField == .username ? Color.blue : Color.gray.opacity(0.4), lineWidth: 1.5)
+                )
+                .focused($focusedField, equals: .username)
+
+            SecureField("Passwort", text: $password)
+                .padding()
+                .background(Color(.systemGray6))
+                .cornerRadius(12)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(focusedField == .password ? Color.blue : Color.gray.opacity(0.4), lineWidth: 1.5)
+                )
+                .focused($focusedField, equals: .password)
+
+            if !errorMessage.isEmpty {
+                Text(errorMessage)
+                    .foregroundColor(.red)
+                    .font(.footnote)
+            }
+
+            Button(action: {
+                Task {
+                    await login()
+                }
+            }) {
+                if isLoading {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                } else {
+                    Text("Submit")
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                }
+            }
+            .background(Color.blue)
+            .foregroundColor(.white)
+            .cornerRadius(12)
+            .disabled(isLoading)
+        }
+        .padding(.horizontal, 20)
+    }
+
+    func login() async {
+        errorMessage = ""
+        isLoading = true
+
+        do {
+            let response = try await apiService.login(username: username, password: password)
+            authManager.token = response.token
+            authManager.isLoggedIn = true
+            print("Token: \(response.token)")
+        } catch {
+            errorMessage = "Login fehlgeschlagen"
+        }
+
+        isLoading = false
     }
 }
 

@@ -10,12 +10,17 @@ import SwiftUI
 struct ContentView: View {
     var body: some View {
         TabView {
+            LoginView()
+                .tabItem {
+                    Label("Login", systemImage: "person.fill")
+                }
             NavigationStack {
                 ConversationListView()
             }
             .tabItem {
                 Label("Chats", systemImage: "message")
             }
+            
         }
     }
 }
