@@ -7,7 +7,7 @@ struct LoginView: View {
     @State private var isLoading = false
     @FocusState private var focusedField: Field?
 
-    @StateObject private var authManager = AuthManager()
+    @EnvironmentObject var authManager: AuthManager
     private let apiService = ApiService()
 
     enum Field {
@@ -67,6 +67,8 @@ struct LoginView: View {
             .foregroundColor(.white)
             .cornerRadius(12)
             .disabled(isLoading)
+
+            Text(authManager.isLoggedIn ? "true" : "false")
         }
         .padding(.horizontal, 20)
     }
@@ -77,11 +79,18 @@ struct LoginView: View {
 
         do {
             let response = try await apiService.login(username: username, password: password)
-            authManager.token = response.token
-            authManager.isLoggedIn = true
-            print("Token: \(response.token)")
+
+            if response.success {
+                authManager.isLoggedIn = true
+                authManager.username = response.username
+                authManager.displayName = response.displayName
+                authManager.mail = response.mail
+            } else {
+                errorMessage = "Login fehlgeschlagen"
+            }
         } catch {
-            errorMessage = "Login fehlgeschlagen"
+            errorMessage = error.localizedDescription
+            print("LOGIN FEHLER: \(error)")
         }
 
         isLoading = false
@@ -90,4 +99,5 @@ struct LoginView: View {
 
 #Preview {
     LoginView()
+        .environmentObject(AuthManager())
 }

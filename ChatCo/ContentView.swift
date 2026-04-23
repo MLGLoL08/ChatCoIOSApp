@@ -8,19 +8,25 @@
 import SwiftUI
 
 struct ContentView: View {
+    @EnvironmentObject var authManager: AuthManager
+
     var body: some View {
-        TabView {
-            LoginView()
-                .tabItem {
-                    Label("Login", systemImage: "person.fill")
+        Group {
+            if authManager.isLoggedIn {
+                TabView {
+                    ConversationListView()
+                        .tabItem {
+                            Label("Chats", systemImage: "message")
+                        }
+
+                    CalendarView()
+                        .tabItem {
+                            Label("Kalender", systemImage: "calendar")
+                        }
                 }
-            NavigationStack {
-                ConversationListView()
+            } else {
+                LoginView()
             }
-            .tabItem {
-                Label("Chats", systemImage: "message")
-            }
-            
         }
     }
 }

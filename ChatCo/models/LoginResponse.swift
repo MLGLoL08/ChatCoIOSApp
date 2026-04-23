@@ -7,6 +7,9 @@
 
 import Foundation
 
-struct LoginResponse: Codable {
-    let token: String
+struct LoginResponse: Codable, Sendable {
+    let success: Bool
+    let username: String
+    let displayName: String?
+    let mail: String?
 }

@@ -11,5 +11,7 @@ internal import Combine
 @MainActor
 final class AuthManager: ObservableObject {
     @Published var isLoggedIn = false
-    @Published var token: String? = nil
+    @Published var username: String? = nil
+    @Published var displayName: String? = nil
+    @Published var mail: String? = nil
 }
