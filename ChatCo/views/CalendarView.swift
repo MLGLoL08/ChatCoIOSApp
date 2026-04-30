@@ -1,16 +1,19 @@
-//
-//  CalendarView.swift
-//  ChatCo
-//
-//  Created by Sebastian on 21.04.26.
-//
-
 import SwiftUI
 
-struct CalendarView: View {
-    @State private var currentDate = Date()
+// ← Wrapper damit Date als sheet(item:) verwendet werden kann
+struct IdentifiableDate: Identifiable {
+    let id = UUID()
+    let date: Date
+}
 
-    private let columns = Array(repeating: GridItem(.flexible()), count: 7)
+struct CalendarView: View {
+    @StateObject private var viewModel = CalendarViewModel()
+    @State private var currentDate     = Date()
+    @State private var selectedDate:   Date?           = nil
+    @State private var showCreateSheet                 = false
+    @State private var showDayDetail:  IdentifiableDate? = nil  // ← geändert
+
+    private let columns  = Array(repeating: GridItem(.flexible()), count: 7)
     private let weekDays = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
     var body: some View {
@@ -21,36 +24,27 @@ struct CalendarView: View {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(weekDays, id: \.self) { day in
                         Text(day)
-                            .font(.subheadline)
-                            .fontWeight(.semibold)
+                            .font(.subheadline).fontWeight(.semibold)
                             .foregroundColor(.gray)
                             .frame(maxWidth: .infinity)
                     }
 
                     ForEach(calendarDays.indices, id: \.self) { index in
-                        let day = calendarDays[index]
-
-                        Group {
-                            if let date = day {
-                                VStack(spacing: 6) {
-                                    Text("\(Calendar.current.component(.day, from: date))")
-                                        .fontWeight(isToday(date) ? .bold : .regular)
-                                        .foregroundColor(isToday(date) ? .white : .primary)
-                                        .frame(width: 38, height: 38)
-                                        .background(
-                                            Circle()
-                                                .fill(isToday(date) ? Color.blue : Color.clear)
-                                        )
-
-                                    Circle()
-                                        .fill(hasEvent(date) ? Color.blue : Color.clear)
-                                        .frame(width: 6, height: 6)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 52)
-                            } else {
-                                Color.clear
-                                    .frame(height: 52)
+                        if let date = calendarDays[index] {
+                            DayCell(
+                                date:       date,
+                                isToday:    Calendar.current.isDateInToday(date),
+                                isSelected: selectedDate.map {
+                                    Calendar.current.isDate($0, inSameDayAs: date)
+                                } ?? false,
+                                meetings:   viewModel.meetings(on: date)
+                            )
+                            .onTapGesture {
+                                selectedDate  = date
+                                showDayDetail = IdentifiableDate(date: date)  // ← geändert
                             }
+                        } else {
+                            Color.clear.frame(height: 52)
                         }
                     }
                 }
@@ -60,94 +54,103 @@ struct CalendarView: View {
             .padding()
             .navigationTitle("Kalender")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        showCreateSheet = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+            .task(id: currentDate) {
+                await viewModel.loadMeetings(for: currentDate)
+            }
+            .sheet(isPresented: $showCreateSheet) {
+                CreateMeetingView(
+                    preselectedDate: selectedDate ?? currentDate
+                ) { request in
+                    await viewModel.create(request)
+                    // Fehler wird in viewModel.errorMessage gesetzt
+                }
+            }
+            .sheet(item: $showDayDetail) { item in          // ← item statt date
+                DayDetailView(
+                    date:     item.date,                    // ← item.date
+                    meetings: viewModel.meetings(on: item.date)
+                ) { meeting in
+                    await viewModel.delete(meeting)
+                }
+            }
+            .overlay {
+                if viewModel.isLoading { ProgressView() }
+            }
+            .alert("Fehler", isPresented: .constant(viewModel.errorMessage != nil)) {
+                Button("OK") { viewModel.errorMessage = nil }
+            } message: {
+                Text(viewModel.errorMessage ?? "")
+            }
         }
     }
+
+    // MARK: - Header
 
     private var header: some View {
         HStack {
-            Button {
-                changeMonth(by: -1)
-            } label: {
+            Button { changeMonth(by: -1) } label: {
                 Image(systemName: "chevron.left")
-                    .font(.headline)
-                    .foregroundColor(.primary)
+                    .font(.headline).foregroundColor(.primary)
                     .frame(width: 36, height: 36)
-                    .background(Color(.systemGray6))
-                    .clipShape(Circle())
+                    .background(Color(.systemGray6)).clipShape(Circle())
             }
-
             Spacer()
-
             Text(monthYearString(from: currentDate))
-                .font(.title2)
-                .fontWeight(.bold)
-
+                .font(.title2).fontWeight(.bold)
             Spacer()
-
-            Button {
-                changeMonth(by: 1)
-            } label: {
+            Button { changeMonth(by: 1) } label: {
                 Image(systemName: "chevron.right")
-                    .font(.headline)
-                    .foregroundColor(.primary)
+                    .font(.headline).foregroundColor(.primary)
                     .frame(width: 36, height: 36)
-                    .background(Color(.systemGray6))
-                    .clipShape(Circle())
+                    .background(Color(.systemGray6)).clipShape(Circle())
             }
         }
     }
 
+    // MARK: - Helpers
+
     private var calendarDays: [Date?] {
         let calendar = Calendar.current
-        let startOfMonth = currentDate.startOfMonth()
-        let range = calendar.range(of: .day, in: .month, for: currentDate) ?? 1..<31
+        let start    = currentDate.startOfMonth()
+        let range    = calendar.range(of: .day, in: .month, for: currentDate) ?? 1..<31
+        let weekday  = calendar.component(.weekday, from: start)
+        let offset   = (weekday + 5) % 7
 
-        let weekday = calendar.component(.weekday, from: startOfMonth)
-        let adjustedWeekday = (weekday + 5) % 7
-
-        var days: [Date?] = Array(repeating: nil, count: adjustedWeekday)
-
+        var days: [Date?] = Array(repeating: nil, count: offset)
         for day in range {
-            if let date = calendar.date(byAdding: .day, value: day - 1, to: startOfMonth) {
+            if let date = calendar.date(byAdding: .day, value: day - 1, to: start) {
                 days.append(date)
             }
         }
-
         return days
     }
 
     private func monthYearString(from date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.dateFormat = "LLLL yyyy"
-        return formatter.string(from: date).capitalized
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_DE")
+        f.dateFormat = "LLLL yyyy"
+        return f.string(from: date).capitalized
     }
 
     private func changeMonth(by value: Int) {
-        if let newDate = Calendar.current.date(byAdding: .month, value: value, to: currentDate) {
-            currentDate = newDate
+        if let d = Calendar.current.date(byAdding: .month, value: value, to: currentDate) {
+            currentDate = d
         }
-    }
-
-    private func isToday(_ date: Date) -> Bool {
-        Calendar.current.isDateInToday(date)
-    }
-
-    private func hasEvent(_ date: Date) -> Bool {
-        let eventDays = [1]
-        let day = Calendar.current.component(.day, from: date)
-        return eventDays.contains(day)
     }
 }
 
 private extension Date {
     func startOfMonth() -> Date {
-        let calendar = Calendar.current
-        let components = calendar.dateComponents([.year, .month], from: self)
-        return calendar.date(from: components) ?? self
+        let c = Calendar.current.dateComponents([.year, .month], from: self)
+        return Calendar.current.date(from: c) ?? self
     }
-}
-
-#Preview {
-    CalendarView()
 }

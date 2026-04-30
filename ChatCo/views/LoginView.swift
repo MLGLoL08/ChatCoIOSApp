@@ -81,10 +81,11 @@ struct LoginView: View {
             let response = try await apiService.login(username: username, password: password)
 
             if response.success {
+                authManager.token       = response.token
                 authManager.isLoggedIn = true
                 authManager.username = response.username
-                authManager.displayName = response.displayName
-                authManager.mail = response.mail
+                authManager.displayName = response.displayName ?? response.username
+                authManager.mail        = response.mail ?? ""
             } else {
                 errorMessage = "Login fehlgeschlagen"
             }
